@@ -116,3 +116,31 @@
 ## M4 – Sửa tay (không có quy tắc nghiệp vụ mới)
 
 M4 là thay đổi nhỏ do người sửa tay, xem `m4-sua-tay.md`. Endpoint `GET /stats/happy-hour?at=...` trả khung giờ vàng: 14:00–15:59 giờ VN, thứ Hai đến thứ Sáu.
+
+## M5 – Điểm sắp hết hạn, tháng sinh nhật, đổi quà
+
+*(Bổ sung: ticket chỉ ghi ngắn; các chi tiết dưới đây do nhóm tự chọn khi docs chưa nói tới. Mã lỗi mới nằm ngoài `contracts/api.ts` vì file đó không được sửa.)*
+
+### R17. Điểm sắp hết hạn
+
+- `GET /customers/:id/expiring?at=...&days=30` → `200 { "lots": [{ "points": number, "expiresAt": "<ISO +07:00>" }] }`.
+- Gồm các lô còn điểm (`remaining > 0`), còn hạn tại `at` (`at < hạn`) và có `hạn ≤ at + days × 24 giờ`. Sắp theo hạn tăng dần. Mỗi lô là một phần tử, không gộp.
+- `days` mặc định 30 nếu thiếu; phải là số nguyên dương (chuỗi chữ số, tối đa 6 chữ số), sai → `400 { "error": "INVALID_DAYS" }`.
+- Thứ tự kiểm: `INVALID_AT` → `INVALID_DAYS`.
+
+### R18. Tháng sinh nhật nhân đôi
+
+- `PUT /customers/:id/birthday`, body `{ "birthday": "YYYY-MM-DD" }` → `200 { "birthday": "<đã khai>" }`. Sai định dạng hoặc ngày không tồn tại → `400 { "error": "INVALID_BIRTHDAY" }`. Chỉ tháng sinh được dùng; khai lại thì ghi đè.
+- Giao dịch có `at` (đổi sang giờ VN) nằm trong tháng sinh: `earned = điểm theo hạng (R3) + thưởng`, với `thưởng = min(điểm theo hạng, 500 − tổng thưởng đã cộng trong năm dương lịch giờ VN đó)`, tức nhân ×2 sau hệ số hạng. Trần 500 điểm thưởng thêm tính lại mỗi năm dương lịch (giờ VN).
+- Điểm thưởng nằm chung lô với điểm của giao dịch (cùng hạn R4). `earned`/`balance` trong response đã gồm thưởng, không thêm trường mới. Không ảnh hưởng chi tiêu xét hạng. Giao dịch trước lúc khai ngày sinh không được tính lại.
+- Áp dụng cả cho webhook đối tác (R10) vì dùng chung hàm `earn`.
+
+### R19. Danh mục quà và đổi quà
+
+- Danh mục mặc định trong code, mỗi `createApp()` có tồn kho riêng, dùng chung cho mọi khách: `FREE_COFFEE` 200 điểm (50 cái), `VOUCHER_50K` 500 điểm (100 cái), `TUMBLER` 1000 điểm (20 cái). `GET /gifts` → `200 { "gifts": [{ "code", "cost", "stock" }] }`.
+- `POST /customers/:id/redeem-gift`, body `{ "gift": string, "at": string }` → `200 { "gift", "cost", "balance", "remaining" }` (`balance` là số dư tại `at` sau khi đổi, `remaining` là tồn kho còn lại).
+- Điểm trừ theo FIFO (R5), chỉ trừ lô còn hạn tại `at`. Giá quà do danh mục quy định, không áp dụng ràng buộc R6 (≥100, bội của 50).
+
+### R20. Lỗi khi đổi quà
+
+- Thứ tự kiểm: `INVALID_AT` → `GIFT_NOT_FOUND` (mã quà thiếu hoặc không có) → `OUT_OF_STOCK` (tồn kho 0) → `INSUFFICIENT_POINTS`. Mọi lỗi trả `400`, **không trừ điểm và không giảm tồn kho**.
