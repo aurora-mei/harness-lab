@@ -15,7 +15,7 @@ export interface Account {
   spends: Spend[]
 }
 
-export type Result<T> = { ok: true; value: T } | { ok: false; error: WalletError }
+export type Result<T, E extends string = WalletError> = { ok: true; value: T } | { ok: false; error: E }
 
 /** R3: hệ số nhân × 2 (số nguyên, tránh sai số float): ×1 / ×1,5 / ×2. */
 const MULTIPLIER_X2: Record<Tier, number> = { SILVER: 2, GOLD: 3, DIAMOND: 4 }
