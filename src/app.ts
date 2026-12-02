@@ -1,7 +1,8 @@
 import express from 'express'
 import { PARTNER_SIGNATURE_HEADER, type PartnerOrderWebhookResponse } from '../contracts/api'
 import { processPartnerOrder, verifySignature } from './webhook/partner'
-import { type Account, type Result, earn, getBalance, newAccount, redeem } from './wallet/wallet'
+import { type Account, type Result, earn, expiring, getBalance, newAccount, redeem, setBirthday } from './wallet/wallet'
+import { createCatalog, redeemGift } from './gifts/gifts'
 import { statsRouter } from './stats/happy-hour'
 
 export function createApp(): express.Express {
@@ -20,6 +21,7 @@ export function createApp(): express.Express {
     }
     return acc
   }
+  const catalog = createCatalog()
   const send = <T>(res: express.Response, r: Result<T, string>) => {
     if (r.ok) res.json(r.value)
     else res.status(400).json({ error: r.error })
@@ -41,6 +43,23 @@ export function createApp(): express.Express {
 
   app.get('/customers/:id/balance', (req, res) => {
     send(res, getBalance(account(req.params.id), req.query.at))
+  })
+
+  app.get('/customers/:id/expiring', (req, res) => {
+    send(res, expiring(account(req.params.id), req.query.at, req.query.days))
+  })
+
+  app.put('/customers/:id/birthday', (req, res) => {
+    send(res, setBirthday(account(req.params.id), req.body?.birthday))
+  })
+
+  app.get('/gifts', (_req, res) => {
+    res.json({ gifts: [...catalog.values()] })
+  })
+
+  app.post('/customers/:id/redeem-gift', (req, res) => {
+    const { gift, at } = req.body ?? {}
+    send(res, redeemGift(account(req.params.id), catalog, gift, at))
   })
 
   app.post('/webhooks/partner-orders', (req, res) => {
