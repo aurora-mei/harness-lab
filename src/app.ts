@@ -2,6 +2,7 @@ import express from 'express'
 import { PARTNER_SIGNATURE_HEADER, type PartnerOrderWebhookResponse } from '../contracts/api'
 import { processPartnerOrder, verifySignature } from './webhook/partner'
 import { type Account, type Result, earn, getBalance, newAccount, redeem } from './wallet/wallet'
+import { statsRouter } from './stats/happy-hour'
 
 export function createApp(): express.Express {
   const app = express()
@@ -59,5 +60,6 @@ export function createApp(): express.Express {
     send(res, processPartnerOrder(body, processedOrders, account))
   })
 
+  app.use(statsRouter)
   return app
 }
